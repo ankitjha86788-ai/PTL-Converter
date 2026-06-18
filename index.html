@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SnapLink - Photo to Link Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        // Tailor-made Tailwind configurations for immediate color scheme handling
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+
+    <style>
+        /* Smooth application-wide transitions for dark/light variations */
+        *, *::before, *::after {
+            transition: background-color 0.4s ease, border-color 0.4s ease, color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* Premium Keyframe Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulseScale {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .animate-fade-in-up {
+            animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .animate-pulse-subtle {
+            animation: pulseScale 2s infinite ease-in-out;
+        }
+
+        /* Custom micro-interactions */
+        .hover-lift {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .hover-lift:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col justify-between dark:bg-slate-950 dark:text-slate-50 font-sans">
+
+    <header class="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-50 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-2 group cursor-pointer">
+                <i class="fa-solid fa-camera-retro text-indigo-600 text-2xl dark:text-indigo-400 group-hover:rotate-12 transition-transform duration-300"></i>
+                <span class="text-xl font-bold tracking-tight bg-gradient-to-r mercantile from-indigo-600 to-purple-500 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">SnapLink</span>
+            </div>
+            
+            <div class="flex items-center space-x-6">
+                <div class="text-sm font-medium bg-slate-100 dark:bg-slate-800/60 px-3 py-1.5 rounded-full border border-slate-200/60 dark:border-slate-700/40">
+                    Total Uploaded: <span id="total-counter" class="text-indigo-600 dark:text-indigo-400 font-bold ml-1">0</span>
+                </div>
+                
+                <button id="theme-toggle" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none relative overflow-hidden active:scale-95 transition-transform" title="Toggle Theme">
+                    <i id="theme-icon-light" class="fa-solid fa-sun text-lg text-amber-500 hidden dark:block animate-fade-in-up"></i>
+                    <i id="theme-icon-dark" class="fa-solid fa-moon text-lg text-slate-600 block dark:hidden animate-fade-in-up"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-3xl w-full mx-auto px-4 py-12 flex-grow flex flex-col justify-center">
+        <div class="text-center mb-10 animate-fade-in-up">
+            <h1 class="text-3xl font-extrabold sm:text-4xl tracking-tight mb-3">Convert Photos to Shareable Links</h1>
+            <p class="text-slate-500 dark:text-slate-400 max-w-md mx-auto text-sm sm:text-base">Upload your images securely and copy direct production-ready source links instantly.</p>
+        </div>
+
+        <div id="drop-zone" class="animate-fade-in-up border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-2xl p-10 text-center cursor-pointer hover:border-indigo-500 dark:hover:border-indigo-400 transition-all duration-300 shadow-sm hover:shadow-md group relative overflow-hidden">
+            <input type="file" id="file-input" class="hidden" accept="image/*">
+            <div class="space-y-4 pointer-events-none">
+                <div class="mx-auto h-16 w-16 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-full flex items-center justify-center group-hover:scale-110 group-hover:bg-indigo-100 dark:group-hover:bg-indigo-900/60 transition-all duration-300">
+                    <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-lg font-semibold tracking-tight">Click to upload or drag and drop</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Supports PNG, JPG, JPEG, GIF, WEBP</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="preview-card" class="hidden mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl animate-fade-in-up">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div class="flex items-center space-x-4 w-full sm:w-auto">
+                    <div class="relative group">
+                        <img id="image-preview" src="" alt="Preview" class="h-20 w-20 object-cover rounded-xl border border-slate-200 dark:border-slate-700 shadow-inner">
+                    </div>
+                    <div class="truncate flex-grow">
+                        <p id="file-name" class="font-bold text-sm tracking-tight truncate max-w-[180px] sm:max-w-[280px]">image.jpg</p>
+                        <p id="file-size" class="text-xs text-slate-400 dark:text-slate-500 mt-0.5 font-medium">0 KB</p>
+                    </div>
+                </div>
+                
+                <div id="pre-upload-actions" class="flex items-center space-x-3 w-full sm:w-auto justify-end">
+                    <button id="delete-btn" class="hover-lift flex-1 sm:flex-initial px-4 py-2.5 text-sm font-semibold text-shrink text-red-600 border border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-950/50 dark:hover:bg-red-950/30 rounded-xl transition-all" title="Cancel/Delete photo">
+                        <i class="fa-solid fa-trash-can mr-2"></i>Delete
+                    </button>
+                    <button id="upload-btn" class="hover-lift flex-1 sm:flex-initial px-6 py-2.5 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 rounded-xl shadow-lg shadow-indigo-600/20 dark:shadow-indigo-500/10 transition-all">
+                        Get Link
+                    </button>
+                </div>
+            </div>
+
+            <div id="progress-container" class="hidden mt-6 pt-2 border-t border-slate-100 dark:border-slate-800/60">
+                <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden shadow-inner">
+                    <div id="progress-bar" class="bg-gradient-to-r from-indigo-500 to-purple-600 h-2.5 rounded-full transition-all duration-300 shadow-sm" style="width: 0%"></div>
+                </div>
+                <p class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-2 text-center animate-pulse-subtle">Uploading data packets to server...</p>
+            </div>
+
+            <div id="result-container" class="hidden mt-6 pt-5 border-t border-slate-100 dark:border-slate-800/80 animate-fade-in-up">
+                <label class="block text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-2">Generated Absolute Link</label>
+                <div class="flex relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 group focus-within:border-indigo-500 dark:focus-within:border-indigo-400 transition-colors">
+                    <input type="text" id="link-input" readonly class="w-full px-4 py-3 text-sm bg-slate-50 dark:bg-slate-950/60 focus:outline-none text-indigo-600 dark:text-indigo-400 font-mono tracking-tight" value="">
+                    <button id="copy-btn" class="px-5 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white font-bold text-sm transition-all flex items-center space-x-2 active:scale-95">
+                        <i id="copy-icon" class="fa-regular fa-copy"></i>
+                        <span id="copy-text">Copy</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="text-center py-6 text-xs font-medium text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-900">
+        &copy; 2026 SnapLink. Optimization Engine Active.
+    </footer>
+
+    <script>
+        // API Configuration Target Anchor
+        const API_KEY = '4810fbbcd0eb50819b88e38e32a7a4c6';
+        
+        // Dynamic Variable States
+        let selectedFile = null;
+        let totalUploadedCount = parseInt(localStorage.getItem('uploaded_photos_count')) || 0;
+
+        // DOM Nodes Mapping
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const previewCard = document.getElementById('preview-card');
+        const imagePreview = document.getElementById('image-preview');
+        const fileName = document.getElementById('file-name');
+        const fileSize = document.getElementById('file-size');
+        const deleteBtn = document.getElementById('delete-btn');
+        const uploadBtn = document.getElementById('upload-btn');
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const resultContainer = document.getElementById('result-container');
+        const linkInput = document.getElementById('link-input');
+        const copyBtn = document.getElementById('copy-btn');
+        const copyText = document.getElementById('copy-text');
+        const copyIcon = document.getElementById('copy-icon');
+        const totalCounterElement = document.getElementById('total-counter');
+        const themeToggle = document.getElementById('theme-toggle');
+
+        // Render Counter Initial State
+        totalCounterElement.textContent = totalUploadedCount;
+        
+        // --- Bulletproof Day & Night Theme Toggle Engine ---
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(pre-preferred-color-scheme: dark)').matches;
+            
+            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+        
+        // Initialize right away before rendering artifacts
+        initTheme();
+
+        themeToggle.addEventListener('click', () => {
+            // Check current explicit class layout state
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            }
+        });
+
+        // --- Drag & Drop Core Event Handlers ---
+        dropZone.addEventListener('click', () => fileInput.click());
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-indigo-500', 'bg-indigo-50/40', 'dark:bg-indigo-950/20', 'scale-[0.99]');
+        });
+
+        const resetDropZoneStyle = () => {
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40', 'dark:bg-indigo-950/20', 'scale-[0.99]');
+        };
+
+        dropZone.addEventListener('dragleave', resetDropZoneStyle);
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            resetDropZoneStyle();
+            if (e.dataTransfer.files.length > 0) {
+                handleFileSelection(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelection(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Invalid asset stream: Please select a structured image file standard.');
+                return;
+            }
+            selectedFile = file;
+
+            // Update human-readable file specifications
+            fileName.textContent = file.name;
+            fileSize.textContent = formatBytes(file.size);
+
+            // Populate preview container canvas cleanly via data buffer
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                imagePreview.src = e.target.result;
+            }
+            reader.readAsDataURL(file);
+
+            // Interface Visibility Resets
+            progressContainer.classList.add('hidden');
+            progressBar.style.width = '0%';
+            resultContainer.classList.add('hidden');
+            document.getElementById('pre-upload-actions').classList.remove('hidden');
+            
+            // Un-hide wrapper with smooth animation entry frame triggers
+            previewCard.classList.remove('hidden');
+            previewCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // --- Instant Cache Delete Option ---
+        deleteBtn.addEventListener('click', () => {
+            selectedFile = null;
+            fileInput.value = ''; // clears actual memory buffer references safely
+            previewCard.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+        });
+
+        // --- API Network Upload Core System ---
+        uploadBtn.addEventListener('click', () => {
+            if (!selectedFile) return;
+
+            document.getElementById('pre-upload-actions').classList.add('hidden');
+            progressContainer.classList.remove('hidden');
+            progressBar.style.width = '12%'; 
+
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', `https://api.imgbb.com/1/upload?key=${API_KEY}`, true);
+
+            // Track operational stream byte uploads smoothly
+            xhr.upload.onprogress = function (e) {
+                if (e.lengthComputable) {
+                    const percentage = Math.round((e.loaded / e.total) * 100);
+                    // Ensure space remains for execution termination visually
+                    progressBar.style.width = `${Math.min(percentage, 92)}%`;
+                }
+            };
+
+            xhr.onload = function () {
+                if (xhr.status === 200) {
+                    const response = JSON.parse(xhr.responseText);
+                    const uploadedImageUrl = response.data.url;
+
+                    progressBar.style.width = '100%';
+                    
+                    setTimeout(() => {
+                        progressContainer.classList.add('hidden');
+                        resultContainer.classList.remove('hidden');
+                        linkInput.value = uploadedImageUrl;
+
+                        // Increment persistent internal database statistics counters
+                        totalUploadedCount++;
+                        localStorage.setItem('uploaded_photos_count', totalUploadedCount);
+                        totalCounterElement.textContent = totalUploadedCount;
+                    }, 450);
+
+                } else {
+                    handleUploadError();
+                }
+            };
+
+            xhr.onerror = function () {
+                handleUploadError();
+            };
+
+            xhr.send(formData);
+        });
+
+        function handleUploadError() {
+            alert('Upload sequence failed. Verify internet connection properties or API limits.');
+            document.getElementById('pre-upload-actions').classList.remove('hidden');
+            progressContainer.classList.add('hidden');
+        }
+
+        // --- Clipboard Access Operations Engine ---
+        copyBtn.addEventListener('click', () => {
+            if (!linkInput.value) return;
+
+            navigator.clipboard.writeText(linkInput.value).then(() => {
+                // UI Visual feedback changes
+                copyText.textContent = "Copied!";
+                copyIcon.className = "fa-solid fa-check text-green-300";
+                copyBtn.classList.replace('bg-indigo-600', 'bg-emerald-600');
+                copyBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-emerald-700');
+
+                setTimeout(() => {
+                    copyText.textContent = "Copy";
+                    copyIcon.className = "fa-regular fa-copy";
+                    copyBtn.classList.replace('bg-emerald-600', 'bg-indigo-600');
+                    copyBtn.classList.replace('hover:bg-emerald-700', 'hover:bg-indigo-700');
+                }, 2000);
+            }).catch(err => {
+                console.error('System error allocating temporary clipboard values:', err);
+            });
+        });
+
+        // --- Helper Formatting Utilities ---
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>
